@@ -31,9 +31,10 @@ android {
 }
 
 val copyLicences by tasks.registering(Copy::class) {
-    // SwordKit's own, and CLucene's (statically linked into the library): the LGPL-2.1 text it is used under and the binary notices
+    // SwordKit's own, CLucene's (statically linked into the library: the LGPL-2.1 text it is used under and the binary notices), and the
+    // reader's (the Rust crates and standard library linked into it)
     from("../../LICENSE", "../../NOTICE", "../../Vendor/clucene/upstream/LGPL.license",
-         "../../Vendor/clucene/port/docs/distribution/THIRD_PARTY_LICENSES.txt")
+         "../../Vendor/clucene/port/docs/distribution/THIRD_PARTY_LICENSES.txt", "../../Reader/THIRD_PARTY_LICENSES.md")
     into(layout.buildDirectory.dir("generated/licences/META-INF/org.logoshub.sword"))
 }
 tasks.matching { it.name.startsWith("process") && it.name.endsWith("JavaRes") }.configureEach { dependsOn(copyLicences) }

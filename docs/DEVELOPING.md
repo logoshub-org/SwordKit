@@ -17,6 +17,9 @@ For Android, SWORD, our C layer and CLucene are linked into one shared library p
 | `Package.swift` | SPM, with two binary targets (`SwordCore.xcframework`, `CLucene.xcframework`) |
 | `Sources/SwordProvider/` | Swift over the C layer |
 | `Core/` | `CMakeLists.txt`, `sword_flat_ext`, `module.modulemap` |
+| `Reader/` | the reader (Rust): `src/`, its C interface `include/swordreader.h`, tests, tools, `THIRD_PARTY_LICENSES.md` |
+| `Tools/build_reader.sh` | builds the reader for `ios`, `ios-simulator`, `arm64-v8a` or `x86_64` |
+| `Tools/run_native_reader_parity.sh` | the C layer on the Mac, every read with the reader off and on, compared (`native_reader_parity.cpp`) |
 | `Vendor/sword/` | SWORD engine source, synced by hand |
 | `Vendor/clucene/` | CLucene 2.3.3.4 with our patches |
 | `Tools/assemble_clucene.sh` | upstream + patches + port into one tree to build |
@@ -36,6 +39,16 @@ It adds what that API lacks: the install manager and its host-supplied HTTP tran
 It shares the flat API's handles; C functions and types are prefixed `swx_`.
 It is plain C, so Swift imports it without C++ interoperability and an Android build can call it through JNI.
 
+**The reader** (`Reader/`, Rust; PocketSword's plan D264) reads Bibles and commentaries (zText, zCom, RawText, RawCom) and dictionaries,
+lexicons and devotionals (zLD, RawLD, RawLD4) without SWORD, byte for byte as SWORD reads them through this layer, and several times
+faster. The C layer asks it first in `swx_read_chapter` (raw text), `swx_read_entry` and `swx_dictionary_keys`, and falls back to SWORD
+for any module it does not read (another driver, compression or encoding, a locked module, a module with its own `v11n.xml`) and for
+any call it fails. `swx_set_native_reader(0)` (Swift `SwordLibrary.nativeReader`, Kotlin `SwordLibrary.nativeReader`) sends every read
+to SWORD, to compare the two; `swx_module_read_natively` says which reads a module. The reader is opened from SWORD's own parsed
+configuration of a module, and opened again when the module's files change (a module installed again). It is built by
+`Tools/build_reader.sh` and linked in: merged into `libsword.a` for iOS, linked into `libsword_android.so` for Android. Its
+design, checks and measurements are in `Reader/README.md`.
+
 ## Using it
 
 ```swift
@@ -51,7 +64,8 @@ The SWORD version a release contains is recorded in `BUILD-INFO.json` (attached 
 
 ## Building
 
-You need a Mac with Xcode (iOS 17 SDK or later) and cmake.
+You need a Mac with Xcode (iOS 17 SDK or later), cmake, and Rust (rustup) with the four targets the reader is built for:
+`rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-linux-android x86_64-linux-android`.
 
 ```sh
 Tools/build_clucene_xcframework.sh                # once; needs cmake and Xcode
@@ -67,6 +81,11 @@ Tools/build_sword_android.sh [abi]                # build/android/<abi>/libsword
 Tools/run_android_tests.sh <module folder>        # the instrumented tests on a running emulator (needs JAVA_HOME, ANDROID_HOME)
 Tools/package_android_aar.sh <version>            # both ABIs, stripped, then the AARs and a Maven folder in build/android-release/
 ```
+
+The reader on its own: `cd Reader && cargo test --release` (some tests read local modules from `~/source/pocketsword-dumps` and
+skip when they are not there). The C layer against SWORD, on the Mac, with a Mac build of the same SWORD commit (`SWORD_MAC_LIB`,
+default `~/swordbuild`): `Tools/run_native_reader_parity.sh <module folder> <Module> ...`; it prints, per module, the chapters or
+lookups compared and how many differ.
 
 With `SWORDKIT_LOCAL=1`, `Package.swift` uses the two xcframeworks in `build/` instead of the releases. The libraries have iOS slices only, so tests need a simulator (`xcodebuild test`), not `swift test`.
 

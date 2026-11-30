@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Logos Hub Ltd
 #
-# The SWORD core: CrossWire's SWORD engine and our C layer (sword_flat_ext), as one static library with a C API.
+# The SWORD core: CrossWire's SWORD engine and our C layer (sword_flat_ext), as one static library with a C API. The C layer also calls the
+# reader (Reader/, Rust), built separately and linked in: merged into the archive for iOS, linked into the .so for Android.
 # It is built the same way for every platform: for iOS it becomes SwordCore.xcframework (Tools/build_sword_xcframework.sh); for
 # Android the same sources build as a shared library per ABI. CLucene is linked beside it, not inside it.
 
@@ -191,8 +192,12 @@ if(ANDROID)
     # API and the swx_* functions are exported (android/exports.map): SWORD's and CLucene's own symbols are not.
     add_library(sword_android SHARED ${CMAKE_CURRENT_SOURCE_DIR}/android/sword_jni.cpp)
     target_include_directories(sword_android PRIVATE ${REPO}/Vendor/sword/include ${CMAKE_CURRENT_SOURCE_DIR})
+    # READER_LIB is the reader (Reader/, Rust) built for this ABI by Tools/build_reader.sh: the C layer calls it.
+    if(NOT READER_LIB)
+        message(FATAL_ERROR "set READER_LIB to the libswordreader.a built for this ABI (Tools/build_reader.sh)")
+    endif()
     target_link_libraries(sword_android PRIVATE
-        -Wl,--whole-archive sword -Wl,--no-whole-archive ${CLUCENE_LIB}
+        -Wl,--whole-archive sword -Wl,--no-whole-archive ${READER_LIB} ${CLUCENE_LIB}
         -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/android/exports.map -Wl,--gc-sections
         z log)
     set_target_properties(sword_android PROPERTIES OUTPUT_NAME sword_android)

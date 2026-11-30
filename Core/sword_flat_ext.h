@@ -217,6 +217,20 @@ int swx_install_add_source(SWXHANDLE install, const struct swx_source *source);
 /// Removes the source with this caption, keeping the others (and their package preferences), and reloads.
 int swx_install_remove_source(SWXHANDLE install, const char *caption);
 
+/* ---- The reader --------------------------------------------------------------------------------------------------------------- */
+
+/// SwordKit reads Bibles, commentaries and dictionaries with its own reader (Reader/, plan D264) where it can, byte for byte
+/// what SWORD gives and faster, and with SWORD otherwise: swx_read_chapter (raw text), swx_read_entry and
+/// swx_dictionary_keys. On by default; `on` zero makes every read go to SWORD (to compare the two).
+void swx_set_native_reader(int on);
+
+/// 1 when the reader is on.
+int swx_native_reader(void);
+
+/// 1 when the module is read by the reader (it is on, and reads this module's kind, compression, encoding and
+/// versification); 0 when SWORD reads it.
+int swx_module_read_natively(SWXHANDLE module);
+
 #ifdef __cplusplus
 }
 #endif

@@ -1,0 +1,19 @@
+[package]
+name = "swordreader"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "SwordKit's reader for SWORD modules: Bibles and commentaries by chapter, dictionaries by key; byte for byte what SWORD gives (PocketSword D264)"
+publish = false
+
+[lib]
+# rlib for the tools and tests; staticlib for SwordCore (iOS) and libsword_android.so, through the C interface (src/ffi.rs)
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+flate2 = "1"   # default backend miniz_oxide: pure Rust
+
+[profile.release]
+# this build ships inside SwordCore and libsword_android.so: no debug info, one codegen unit for size
+debug = false
+codegen-units = 1

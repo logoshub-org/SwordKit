@@ -8,11 +8,13 @@
 #include "../Vendor/sword/bindings/flatapi.cpp"
 
 #include "sword_flat_ext.h"
+#include "../Reader/include/swordreader.h"
 
 #include <regex.h>
 #include <versificationmgr.h>
 #include <localemgr.h>
 
+#include <atomic>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -34,6 +36,61 @@ std::recursive_mutex &lockFor(sword::SWModule *module) {
 		entry.reset(new std::recursive_mutex());
 	}
 	return *entry;
+}
+
+// The reader (Reader/, Rust; plan D264): reads Bibles, commentaries and dictionaries byte for byte as SWORD does, faster.
+// Each module gets one, opened from SWORD's own configuration of it the first time it is asked for; a module the reader
+// does not read (a driver, compression, encoding, versification or cipher it does not handle) gets none and stays with
+// SWORD, as does any call the reader fails. A handle is kept per SWORD module and checked, each time, against the module's
+// name and data path (a module object at a reused address does not get another module's reader) and against its files'
+// sizes and times (a module installed again is read afresh).
+std::atomic<bool> nativeReaderOn(true);
+
+struct NativeReader {
+	std::string name;
+	std::string dataPath;
+	swr_module *reader;
+};
+
+swr_module *nativeReaderFor(sword::SWModule *module) {
+	if(!nativeReaderOn.load() || !module) {
+		return 0;
+	}
+	static std::mutex registryLock;
+	static std::map<sword::SWModule *, NativeReader> readers;
+	const char *name = module->getName();
+	const char *dataPath = module->getConfigEntry("AbsoluteDataPath");
+	const char *prefix = module->getConfigEntry("PrefixPath");
+	if(!name || !dataPath || !prefix) {
+		return 0;
+	}
+	std::lock_guard<std::mutex> guard(registryLock);
+	std::map<sword::SWModule *, NativeReader>::iterator found = readers.find(module);
+	if(found != readers.end()) {
+		// the same module, and (when it has a reader) its files not replaced since: a module installed again under the same
+		// name and folder is opened again
+		if(found->second.name == name && found->second.dataPath == dataPath
+				&& (!found->second.reader || swr_is_current(found->second.reader))) {
+			return found->second.reader;
+		}
+		swr_close(found->second.reader);
+		readers.erase(found);
+	}
+	// SWORD's configuration of the module, as key-value pairs (a key may repeat)
+	std::vector<const char *> keys;
+	std::vector<const char *> values;
+	const sword::ConfigEntMap &config = module->getConfig();
+	for(sword::ConfigEntMap::const_iterator entry = config.begin(); entry != config.end(); ++entry) {
+		keys.push_back(entry->first.c_str());
+		values.push_back(entry->second.c_str());
+	}
+	swr_module *reader = swr_open(name, keys.data(), values.data(), (int)keys.size(), prefix);
+	NativeReader record;
+	record.name = name;
+	record.dataPath = dataPath;
+	record.reader = reader;
+	readers[module] = record;
+	return reader;
 }
 
 bool isValidUTF8(const unsigned char *s) {
@@ -131,6 +188,31 @@ extern "C" int swx_read_chapter(SWXHANDLE handle, const char *reference, int pla
 	key->setVerse(0);
 
 	module->stripText();   // forces the key to be processed
+
+	// the reader, for the raw text: SWORD has parsed the reference; the reader reads the chapter
+	swr_module *reader = plain ? 0 : nativeReaderFor(module);
+	if(reader && swr_kind(reader) == 1) {
+		char *text = 0;
+		size_t textLength = 0;
+		struct swr_entry *entries = 0;
+		int entryCount = 0;
+		if(swr_chapter(reader, osisBook.c_str(), chapterNumber, &text, &textLength, &entries, &entryCount) == 0) {
+			key->setIntros(savedIntros);
+			key->setText(savedText.c_str());
+			module->stripText();
+			out->osis_book = copyString(osisBook);
+			out->chapter = chapterNumber;
+			out->count = entryCount;
+			out->verses = (struct swx_verse *)calloc(entryCount > 0 ? entryCount : 1, sizeof(struct swx_verse));
+			for(int i = 0; i < entryCount; ++i) {
+				out->verses[i].verse = i;
+				out->verses[i].text = copyString(std::string(text + entries[i].start, entries[i].length));
+			}
+			swr_free_chapter(text, textLength, entries, entryCount);
+			return 0;
+		}
+	}
+
 	const std::string chapterName = chapterOf(module->getKeyText());
 	// SWORD's raw filters (the flat API's manager adds latin1utf8 for a module whose conf names no encoding or Latin-1, and
 	// scsuutf8 or utf16utf8 for those) hand every module's text over as UTF-8: decode it as UTF-8, whatever the module's
@@ -829,6 +911,26 @@ extern "C" int swx_read_entry(SWXHANDLE handle, const char *key, char **foundKey
 	if(SWDYNAMIC_CAST(VerseKey, module->getKey())) {
 		return -2;   // a Bible or commentary
 	}
+	// the reader: the same lookup, without moving the module's key
+	swr_module *reader = nativeReaderFor(module);
+	if(reader && swr_kind(reader) == 2) {
+		char *found = 0;
+		char *text = 0;
+		const int result = swr_entry(reader, key, &found, &text);
+		if(result == 0) {
+			*foundKey = copyString(found);
+			*raw = copyString(text);
+		}
+		swr_free_string(found);
+		swr_free_string(text);
+		if(result == 0) {
+			return 0;
+		}
+		if(result == 1) {
+			return -3;
+		}
+	}
+
 	const std::string wanted = normalisedKey(key);
 	std::vector<std::string> candidates;
 	candidates.push_back(key);
@@ -894,6 +996,23 @@ extern "C" char **swx_dictionary_keys(SWXHANDLE handle, int *count) {
 	}
 	std::lock_guard<std::recursive_mutex> guard(lockFor(hmod->mod));
 	sword::SWModule *module = hmod->mod;
+
+	// the reader: the same list, without walking the module's key
+	swr_module *reader = nativeReaderFor(module);
+	if(reader && swr_kind(reader) == 2) {
+		int nativeCount = 0;
+		char **nativeKeys = swr_keys(reader, &nativeCount);
+		if(nativeKeys) {
+			char **result = (char **)calloc(nativeCount > 0 ? nativeCount : 1, sizeof(char *));
+			for(int i = 0; i < nativeCount; ++i) {
+				result[i] = copyString(nativeKeys[i]);
+			}
+			swr_free_strings(nativeKeys, nativeCount);
+			*count = nativeCount;
+			return result;
+		}
+	}
+
 	std::vector<std::string> keys;
 	module->setSkipConsecutiveLinks(true);
 	*module = sword::TOP;
@@ -1121,4 +1240,21 @@ extern "C" int swx_module_has_feature(SWXHANDLE handle, const char *feature) {
 	}
 	std::lock_guard<std::recursive_mutex> guard(lockFor(hmod->mod));
 	return moduleHasFeature(hmod->mod, feature) ? 1 : 0;
+}
+
+extern "C" void swx_set_native_reader(int on) {
+	nativeReaderOn.store(on != 0);
+}
+
+extern "C" int swx_native_reader(void) {
+	return nativeReaderOn.load() ? 1 : 0;
+}
+
+extern "C" int swx_module_read_natively(SWXHANDLE handle) {
+	HandleSWModule *hmod = (HandleSWModule *)handle;
+	if(!hmod || !hmod->mod) {
+		return 0;
+	}
+	std::lock_guard<std::recursive_mutex> guard(lockFor(hmod->mod));
+	return nativeReaderFor(hmod->mod) ? 1 : 0;
 }

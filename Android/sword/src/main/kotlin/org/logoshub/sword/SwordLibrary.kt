@@ -132,6 +132,19 @@ class SwordLibrary(val path: String) : AutoCloseable {
 
     fun dictionaryKeys(name: String): List<String> = withModule(name) { SwordNative.dictionaryKeys(it)?.toList() } ?: emptyList()
 
+    /** Whether the module is read by SwordKit's own reader (faster, and byte for byte what SWORD gives); false when SWORD reads it. */
+    fun readsNatively(name: String): Boolean = withModule(name) { SwordNative.moduleReadNatively(it) } ?: false
+
+    companion object {
+        /**
+         * SwordKit reads Bibles, commentaries and dictionaries with its own reader where it can (chapters, entries, a dictionary's
+         * keys), and with SWORD otherwise. On by default; off sends every read to SWORD, for comparing the two.
+         */
+        var nativeReader: Boolean
+            get() = SwordNative.nativeReader()
+            set(on) = SwordNative.setNativeReader(on)
+    }
+
     fun hasSearchIndex(name: String): Boolean = withModule(name) { SwordNative.hasSearchIndex(it) } ?: false
 
     fun search(

@@ -289,6 +289,18 @@ JNI_FN(jobjectArray, dictionaryKeys)(JNIEnv *e, jclass, jlong module) {
 	return list ? toArrayAndFree(e, list, count) : nullptr;
 }
 
+JNI_FN(void, setNativeReader)(JNIEnv *, jclass, jboolean on) {
+	swx_set_native_reader(on ? 1 : 0);
+}
+
+JNI_FN(jboolean, nativeReader)(JNIEnv *, jclass) {
+	return swx_native_reader() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNI_FN(jboolean, moduleReadNatively)(JNIEnv *, jclass, jlong module) {
+	return swx_module_read_natively(X(module)) ? JNI_TRUE : JNI_FALSE;
+}
+
 JNI_FN(jobjectArray, parsePassage)(JNIEnv *e, jclass, jstring reference, jstring versification) {
 	int count = 0;
 	char **list = swx_parse_passage(fromJ(e, reference).c_str(), fromJ(e, versification).c_str(), &count);

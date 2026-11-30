@@ -11,3 +11,6 @@ Android/sword-okhttp/build/
 Android/local.properties
 *.iml
 .idea/
+
+# Rust (the reader)
+Reader/target/

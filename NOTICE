@@ -38,6 +38,14 @@ THIRD-PARTY COMPONENTS
     Terms:  zlib license (stated in unzip.h), unmodified. unzip.c also cites
             the Info-ZIP license for its decryption code, which is compiled out.
 
+  The reader (Reader/), and the Rust code built into it
+    Path:   Reader
+    Terms:  The reader is Logos Hub's (GPL-2.0-or-later). It statically links the Rust
+            crates flate2, miniz_oxide, crc32fast, cfg-if and simd-adler32 (MIT), adler2
+            (0BSD) and Rust's standard library (MIT; its Unicode tables Unicode-3.0) into
+            SwordCore and libsword_android.so. Their copyright lines and licence texts are in
+            Reader/THIRD_PARTY_LICENSES.md, which travels with the binaries.
+
   CLucene 2.3.3.4 (with patches and a mobile build port)
     Path:   Vendor/clucene (upstream/ is CLucene as released, unedited; patches/ are our
             changes to it; port/ is our CMake build)

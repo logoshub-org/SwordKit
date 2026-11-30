@@ -14,6 +14,8 @@ there is no C++ to build.
 - **Installing modules:** SWORD's install manager over HTTPS, using your platform's own network stack (`URLSession` on iOS, OkHttp on Android),
   so there is no curl to ship. Progress and cancellation are reported.
 - **Versification and passages:** book lists and verse counts for each versification system, and passage parsing.
+- **A faster reader of its own:** Bibles, commentaries and dictionaries are read by SwordKit's own reader (Rust) where it can, byte
+  for byte what SWORD gives, and by SWORD otherwise. `SwordLibrary.nativeReader = false` sends every read to SWORD.
 
 ## iOS
 
@@ -60,6 +62,8 @@ CLucene versions inside it, for example "SwordKit 0.1.0 (SWORD 1.9.0.3981, CLuce
 SwordKit is a combined work under the GNU General Public License, version 2 only (GPL-2.0-only), because it includes SWORD. An app that
 links it must be GPL-2.0-compatible. The full text is in [LICENSE](LICENSE); each component's terms, including CLucene (used under the
 LGPL 2.1), are in [NOTICE](NOTICE).
+
+Building SwordKit itself also needs Rust (rustup) with the iOS and Android targets: see [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
 ## Working on SwordKit
 

@@ -53,6 +53,10 @@ object SwordNative {
     @JvmStatic external fun readEntry(module: Long, key: String): Array<String>?
     @JvmStatic external fun readStripped(module: Long, key: String): String?
     @JvmStatic external fun dictionaryKeys(module: Long): Array<String>?
+    /** SwordKit's own reader on or off (off: every read goes to SWORD; for comparing the two). */
+    @JvmStatic external fun setNativeReader(on: Boolean)
+    @JvmStatic external fun nativeReader(): Boolean
+    @JvmStatic external fun moduleReadNatively(module: Long): Boolean
     @JvmStatic external fun parsePassage(reference: String, versification: String): Array<String>?
     @JvmStatic external fun englishBookName(name: String): String
     @JvmStatic external fun versificationSystems(): Array<String>

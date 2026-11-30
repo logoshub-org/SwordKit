@@ -486,6 +486,18 @@ public final class SwordLibrary {
 		}
 	}
 
+	/// SwordKit reads Bibles, commentaries and dictionaries with its own reader where it can (chapters, entries, a dictionary's keys),
+	/// and with SWORD otherwise. On by default; off sends every read to SWORD, for comparing the two.
+	public static var nativeReader: Bool {
+		get { swx_native_reader() != 0 }
+		set { swx_set_native_reader(newValue ? 1 : 0) }
+	}
+
+	/// Whether the module is read by SwordKit's own reader (faster, and byte for byte what SWORD gives); false when SWORD reads it.
+	public func readsNatively(_ name: String) -> Bool {
+		withModule(name) { swx_module_read_natively($0) != 0 } ?? false
+	}
+
 	/// An entry of a dictionary-like module, nil for a Bible or commentary, or for a key it does not have.
 	public func entry(forModule name: String, key: String) -> SwordEntry? {
 		withModule(name) { module in

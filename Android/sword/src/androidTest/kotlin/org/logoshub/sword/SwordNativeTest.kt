@@ -99,6 +99,40 @@ class SwordNativeTest {
         }
     }
 
+    /** SwordKit's own reader reads the KJV and the dictionary, and gives what SWORD gives: chapters, entries and keys. */
+    @Test fun theReaderGivesWhatSwordGives() {
+        library().use { lib ->
+            val kjv = lib.kjv()
+            val dict = lib.moduleNames().first { lib.info(it)?.verseKeyed == false }
+            assertTrue(SwordLibrary.nativeReader)
+            assertTrue("the reader reads $kjv", lib.readsNatively(kjv))
+            assertTrue("the reader reads $dict", lib.readsNatively(dict))
+            fun both(read: () -> Any?): Pair<Any?, Any?> {
+                SwordLibrary.nativeReader = false
+                val sword = read()
+                SwordLibrary.nativeReader = true
+                return sword to read()
+            }
+            try {
+                for (ref in listOf("Genesis 1", "Psalms 119", "John 3", "Revelation 22", "Malachi 4")) {
+                    val (sword, ours) = both { lib.readChapter(kjv, ref) }
+                    assertNotNull(ref, ours)
+                    assertEquals(ref, sword, ours)
+                }
+                val (swordKeys, ourKeys) = both { lib.dictionaryKeys(dict) }
+                assertEquals(swordKeys, ourKeys)
+                @Suppress("UNCHECKED_CAST")
+                val keys = (ourKeys as List<String>)
+                for (key in keys.take(300) + listOf("26", "3056", "G3056", "love", "zzz")) {
+                    val (sword, ours) = both { lib.readEntry(dict, key) }
+                    assertEquals(key, sword, ours)
+                }
+            } finally {
+                SwordLibrary.nativeReader = true
+            }
+        }
+    }
+
     @Test fun versification() {
         assertTrue(SwordVersification.systems().contains("KJV"))
         val books = SwordVersification.books("KJV")
