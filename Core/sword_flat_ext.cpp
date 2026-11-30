@@ -132,7 +132,10 @@ extern "C" int swx_read_chapter(SWXHANDLE handle, const char *reference, int pla
 
 	module->stripText();   // forces the key to be processed
 	const std::string chapterName = chapterOf(module->getKeyText());
-	const bool unicode = module->isUnicode();
+	// SWORD's raw filters (the flat API's manager adds latin1utf8 for a module whose conf names no encoding or Latin-1, and
+	// scsuutf8 or utf16utf8 for those) hand every module's text over as UTF-8: decode it as UTF-8, whatever the module's
+	// encoding (decoding it again by the module's encoding garbled every non-ASCII character of a Latin-1 module)
+	const bool unicode = true;
 
 	std::vector<std::string> texts;
 	int verse = 0;
@@ -838,7 +841,10 @@ extern "C" int swx_read_entry(SWXHANDLE handle, const char *key, char **foundKey
 			if(wanted.size() < width) candidates.push_back(std::string(width - wanted.size(), '0') + wanted);
 		}
 	}
-	const bool unicode = module->isUnicode();
+	// SWORD's raw filters (the flat API's manager adds latin1utf8 for a module whose conf names no encoding or Latin-1, and
+	// scsuutf8 or utf16utf8 for those) hand every module's text over as UTF-8: decode it as UTF-8, whatever the module's
+	// encoding (decoding it again by the module's encoding garbled every non-ASCII character of a Latin-1 module)
+	const bool unicode = true;
 	for(size_t i = 0; i < candidates.size(); ++i) {
 		module->setKey(candidates[i].c_str());
 		// a dictionary finds its entry when it is read, and then names the key it found
