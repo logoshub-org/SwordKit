@@ -20,8 +20,8 @@ let swordCore: Target = local
     ? .binaryTarget(name: "SwordCore", path: "build/SwordCore.xcframework")
     : .binaryTarget(
         name: "SwordCore",
-        url: "https://github.com/logoshub-org/SwordKit/releases/download/0.1.2/SwordCore.xcframework.zip",
-        checksum: "bef4244f84b7b55bd276d6a4c85ece10a4d74706872d6d9666ba5534c36fe88d")
+        url: "https://github.com/logoshub-org/SwordKit/releases/download/0.2.0/SwordCore.xcframework.zip",
+        checksum: "8b29ce2531c982c67af4a2ad714f90fe75eb407145728b342c5d6a992d2fcd38")
 
 let cLucene: Target = local
     ? .binaryTarget(name: "CLucene", path: "build/CLucene.xcframework")
